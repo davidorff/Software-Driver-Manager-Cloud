@@ -101,7 +101,7 @@ public sealed class ManualEntryDialog : Window
         Content = root;
     }
 
-    private static void AddField(Panel panel, string label, Control control)
+    private static void AddField(Panel panel, string label, FrameworkElement control)
     {
         var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 11) };
         stack.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.Medium, Margin = new Thickness(0, 0, 0, 4) });
