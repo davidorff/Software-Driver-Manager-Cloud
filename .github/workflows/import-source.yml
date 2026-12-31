@@ -40,6 +40,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $sourceRoot)) { throw 'Expected SoftwareDriverManager directory is missing from the ZIP.' }
           Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Force | ForEach-Object {
             $relative = [System.IO.Path]::GetRelativePath($sourceRoot, $_.FullName)
+            if ($relative -match '^\.github[\\/]') { return }
             $destination = Join-Path $env:GITHUB_WORKSPACE $relative
             $destinationDirectory = Split-Path -Parent $destination
             New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
