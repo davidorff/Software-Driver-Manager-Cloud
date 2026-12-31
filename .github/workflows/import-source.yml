@@ -38,8 +38,12 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
           $sourceRoot = Join-Path $staging 'SoftwareDriverManager'
           if (-not (Test-Path -LiteralPath $sourceRoot)) { throw 'Expected SoftwareDriverManager directory is missing from the ZIP.' }
-          Get-ChildItem -LiteralPath $sourceRoot -Force | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination $env:GITHUB_WORKSPACE -Recurse -Force
+          Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Force | ForEach-Object {
+            $relative = [System.IO.Path]::GetRelativePath($sourceRoot, $_.FullName)
+            $destination = Join-Path $env:GITHUB_WORKSPACE $relative
+            $destinationDirectory = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
           }
           Remove-Item -LiteralPath $archive -Force
           git config user.name 'github-actions[bot]'
