@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force .\dist | Out-Null
-          $package = Join-Path (Resolve-Path .\dist) 'Software-Driver-Manager-V0.1.0-win-x64.zip'
+          $package = Join-Path (Resolve-Path .\dist) 'SY-Updater-V0.2.0-win-x64.zip'
           Compress-Archive -Path .\publish\* -DestinationPath $package -CompressionLevel Optimal -Force
           "PACKAGE_ZIP=$package" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-Item $package | Format-List Name,Length,FullName
@@ -66,7 +66,7 @@ jobs:
       - name: Upload short-retention test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Software-Driver-Manager-V0.1.0-win-x64
+          name: SY-Updater-V0.2.0-win-x64
           path: dist/Software-Driver-Manager-V0.1.0-win-x64.zip
           if-no-files-found: error
           retention-days: 1
@@ -81,6 +81,6 @@ jobs:
           gh release create "$env:GITHUB_REF_NAME" "$env:PACKAGE_ZIP" `
             --draft `
             --verify-tag `
-            --title "Software & Driver Manager $env:GITHUB_REF_NAME" `
+            --title "SY Updater $env:GITHUB_REF_NAME" `
             --generate-notes `
             --repo "$env:GITHUB_REPOSITORY"
