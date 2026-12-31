@@ -30,8 +30,6 @@ public partial class MainWindow : Window
         _itemsView = new CollectionViewSource { Source = _items };
         _itemsView.Filter += ItemsView_Filter;
         ItemsGrid.ItemsSource = _itemsView.View;
-        UsbScanCheck.IsChecked = _settings.SearchRemovableDrives;
-        AllDriveScanCheck.IsChecked = _settings.SearchAllFixedDrives;
         if (_settings.LastUpdateCheckUtc is { } lastUpdate)
             LastCheckText.Text = "마지막 검사: " + lastUpdate.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
         _initializing = false;
@@ -44,7 +42,7 @@ public partial class MainWindow : Window
         if (_settings.AutoScanOnStartup)
             await RefreshInventoryAsync();
         else
-            SetStatus("준비 완료. 전체 검색을 눌러 설치형 프로그램, 포터블 프로그램 및 드라이버를 검색하세요.");
+            SetStatus("준비 완료. 설치형 프로그램과 주요 제조사 드라이버를 검색하거나 포터블 EXE를 드래그하여 등록하세요.");
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -58,22 +56,20 @@ public partial class MainWindow : Window
     {
         if (_isBusy) return;
         SetBusy(true);
-        SetStatus("설치형 프로그램, 포터블 프로그램 및 장치 드라이버를 검색합니다...");
+        SetStatus("설치형 프로그램과 주요 제조사 드라이버를 검색합니다...");
         var progress = new Progress<string>(SetStatus);
         try
         {
             var installedTask = Task.Run(() => _softwareDiscovery.ScanInstalledSoftware());
-            var roots = GetPortableScanRoots();
-            var portableTask = _softwareDiscovery.ScanPortableFoldersAsync(roots, progress);
             var driversTask = _driverDiscovery.ScanDriversAsync(progress);
 
-            await Task.WhenAll(installedTask, portableTask, driversTask);
-            var discovered = installedTask.Result.Concat(portableTask.Result).Concat(driversTask.Result).ToList();
+            await Task.WhenAll(installedTask, driversTask);
+            var discovered = installedTask.Result.Concat(driversTask.Result).ToList();
             MergeManualItems(discovered);
             ReplaceAllItems(discovered);
             _settings.LastInventoryScanUtc = DateTimeOffset.UtcNow;
             SaveSettings();
-            SetStatus($"검색 완료: 소프트웨어 {discovered.Count(item => item.Category == ItemCategory.Software):N0}개, 드라이버 {discovered.Count(item => item.Category == ItemCategory.Driver):N0}개");
+            SetStatus($"검색 완료: 설치형 프로그램 {discovered.Count(item => item.Category == ItemCategory.Software && item.Origin == SoftwareOrigin.Installed):N0}개, 주요 드라이버 {discovered.Count(item => item.Category == ItemCategory.Driver):N0}개, 수동 포터블 {discovered.Count(item => item.Origin == SoftwareOrigin.Portable):N0}개");
         }
         catch (Exception ex)
         {
@@ -86,38 +82,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void PortableScanButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        SetBusy(true);
-        try
-        {
-            var progress = new Progress<string>(SetStatus);
-            var roots = GetPortableScanRoots();
-            var portableItems = await _softwareDiscovery.ScanPortableFoldersAsync(roots, progress);
-            var retained = _items.Where(item => item.Origin != SoftwareOrigin.Portable).ToList();
-            retained.AddRange(portableItems);
-            MergeManualItems(retained);
-            ReplaceAllItems(retained);
-            SetStatus($"포터블 검색 완료: {portableItems.Count:N0}개 프로그램 후보 발견");
-        }
-        catch (Exception ex)
-        {
-            SetStatus("포터블 검색 오류: " + ex.Message);
-            MessageBox.Show(this, ex.Message, "포터블 검색 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally { SetBusy(false); }
-    }
-
-    private void FolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new PortableRootsDialog(_settings.PortableScanRoots) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        _settings.PortableScanRoots = dialog.SelectedPaths.ToList();
-        SaveSettings();
-        SetStatus($"추가 포터블 검색 경로 {_settings.PortableScanRoots.Count:N0}개를 저장했습니다.");
-    }
-
     private void AddButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new ManualEntryDialog { Owner = this };
@@ -127,6 +91,73 @@ public partial class MainWindow : Window
         _itemsView.View.Refresh();
         UpdateCounters();
         SetStatus($"'{dialog.Result.Name}' 항목을 수동으로 추가했습니다.");
+    }
+
+    private void PortableDropZone_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths &&
+            paths.Any(path => string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase)))
+            e.Effects = DragDropEffects.Copy;
+        else
+            e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void PortableDropZone_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        var added = 0;
+        var duplicates = 0;
+        var rejected = 0;
+        foreach (var path in paths.Where(path => string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                if (!File.Exists(path)) { rejected++; continue; }
+                var fullPath = Path.GetFullPath(path);
+                if (_items.Any(item => item.Category == ItemCategory.Software &&
+                    string.Equals(item.Path, fullPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    duplicates++;
+                    continue;
+                }
+
+                var info = FileVersionInfo.GetVersionInfo(fullPath);
+                var name = !string.IsNullOrWhiteSpace(info.ProductName) ? info.ProductName.Trim() :
+                    !string.IsNullOrWhiteSpace(info.FileDescription) ? info.FileDescription.Trim() :
+                    Path.GetFileNameWithoutExtension(fullPath);
+                var version = !string.IsNullOrWhiteSpace(info.ProductVersion) ? info.ProductVersion.Trim() :
+                    !string.IsNullOrWhiteSpace(info.FileVersion) ? info.FileVersion.Trim() : "";
+                var publisher = (info.CompanyName ?? "").Trim();
+                var hasIdentity = !string.IsNullOrWhiteSpace(info.ProductName) ||
+                    !string.IsNullOrWhiteSpace(info.FileDescription) ||
+                    !string.IsNullOrWhiteSpace(publisher) ||
+                    !string.IsNullOrWhiteSpace(version);
+
+                _items.Add(new ManagedItem
+                {
+                    Category = ItemCategory.Software,
+                    Origin = SoftwareOrigin.Portable,
+                    Name = name,
+                    Publisher = publisher,
+                    InstalledVersion = string.IsNullOrWhiteSpace(version) ? "버전 정보 없음" : version,
+                    ProductVersion = version,
+                    Path = fullPath,
+                    IsManual = true,
+                    NeedsReview = !hasIdentity,
+                    Status = hasIdentity ? "포터블 수동 등록 · 업데이트 원본 확인 전" : "포터블 수동 등록 · 식별 정보 검토 필요"
+                });
+                added++;
+            }
+            catch { rejected++; }
+        }
+
+        if (added > 0) SaveSettings();
+        _itemsView.View.Refresh();
+        UpdateCounters();
+        SetStatus($"포터블 드래그&드롭 처리 완료: {added:N0}개 등록, {duplicates:N0}개 중복, {rejected:N0}개 제외");
+        e.Handled = true;
     }
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e) => await CheckUpdatesAsync();
@@ -224,8 +255,8 @@ public partial class MainWindow : Window
         DriverTab.Background = category == ItemCategory.Driver ? (System.Windows.Media.Brush)FindResource("AccentBrush") : System.Windows.Media.Brushes.White;
         DriverTab.Foreground = category == ItemCategory.Driver ? System.Windows.Media.Brushes.White : System.Windows.Media.Brushes.DarkSlateGray;
         CategoryHint.Text = category == ItemCategory.Software
-            ? "설치형 프로그램과 포터블 프로그램"
-            : "그래픽 · 오디오 · 네트워크 · Bluetooth · 칩셋 · 저장장치 등";
+            ? "설치형 프로그램 · 직접 추가한 포터블"
+            : "그래픽 · 오디오 · 네트워크 · Bluetooth · 칩셋 · 저장장치 컨트롤러";
         _itemsView.View.Refresh();
         UpdateCounters();
     }
@@ -233,56 +264,6 @@ public partial class MainWindow : Window
     private void ItemsView_Filter(object? sender, FilterEventArgs e)
     {
         e.Accepted = e.Item is ManagedItem item && item.Category == _activeCategory;
-    }
-
-    private void UsbScanCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_initializing || _settings is null) return;
-        _settings.SearchRemovableDrives = UsbScanCheck.IsChecked == true;
-        SaveSettings();
-    }
-
-    private void AllDriveScanCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_initializing || _settings is null) return;
-        _settings.SearchAllFixedDrives = AllDriveScanCheck.IsChecked == true;
-        SaveSettings();
-    }
-
-    private IReadOnlyList<string> GetPortableScanRoots()
-    {
-        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var fixedRoots = _settings.SearchAllFixedDrives
-            ? _softwareDiscovery.GetFixedDriveRoots()
-            : _softwareDiscovery.GetDefaultPortableScanRoots();
-        foreach (var root in fixedRoots) roots.Add(Path.GetFullPath(root));
-        foreach (var configuredRoot in _settings.PortableScanRoots.Where(Directory.Exists))
-        {
-            var fullPath = Path.GetFullPath(configuredRoot);
-            if (!IsCoveredByScanRoot(fullPath, roots)) roots.Add(fullPath);
-        }
-        if (_settings.SearchRemovableDrives)
-        {
-            foreach (var externalRoot in _softwareDiscovery.GetUsbExternalDriveRoots())
-            {
-                var fullPath = Path.GetFullPath(externalRoot);
-                if (!IsCoveredByScanRoot(fullPath, roots)) roots.Add(fullPath);
-            }
-        }
-        return roots.ToList();
-    }
-
-    private static bool IsCoveredByScanRoot(string path, IEnumerable<string> roots)
-    {
-        var fullPath = Path.GetFullPath(path);
-        foreach (var root in roots)
-        {
-            var fullRoot = Path.GetFullPath(root);
-            if (!fullRoot.EndsWith(Path.DirectorySeparatorChar)) fullRoot += Path.DirectorySeparatorChar;
-            if (fullPath.Equals(fullRoot.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
-                fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return false;
     }
 
     private void MergeManualItems(List<ManagedItem> discovered)
@@ -385,8 +366,6 @@ public partial class MainWindow : Window
     {
         _isBusy = busy;
         RefreshButton.IsEnabled = !busy;
-        PortableScanButton.IsEnabled = !busy;
-        FolderButton.IsEnabled = !busy;
         AddButton.IsEnabled = !busy;
         UpdateButton.IsEnabled = !busy;
         Mouse.OverrideCursor = busy ? System.Windows.Input.Cursors.Wait : null;
