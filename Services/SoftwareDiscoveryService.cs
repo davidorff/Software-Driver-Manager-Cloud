@@ -89,7 +89,7 @@ public sealed class SoftwareDiscoveryService
                 {
                     var deviceId = Convert.ToString(disk["DeviceID"]) ?? "";
                     if (deviceId.Length == 0) continue;
-                    var escapedDiskId = System.Management.ManagementPath.Escape(deviceId);
+                    var escapedDiskId = EscapeWmiKeyValue(deviceId);
                     using var partitionSearcher = new System.Management.ManagementObjectSearcher(
                         $"ASSOCIATORS OF {{Win32_DiskDrive.DeviceID='{escapedDiskId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
                     using var partitions = partitionSearcher.Get();
@@ -99,7 +99,7 @@ public sealed class SoftwareDiscoveryService
                         {
                             var partitionId = Convert.ToString(partition["DeviceID"]) ?? "";
                             if (partitionId.Length == 0) continue;
-                            var escapedPartitionId = System.Management.ManagementPath.Escape(partitionId);
+                            var escapedPartitionId = EscapeWmiKeyValue(partitionId);
                             using var logicalSearcher = new System.Management.ManagementObjectSearcher(
                                 $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{escapedPartitionId}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
                             using var logicalDisks = logicalSearcher.Get();
@@ -384,4 +384,9 @@ public sealed class SoftwareDiscoveryService
 
     private static string FirstNonEmpty(params string?[] values) =>
         values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim() ?? "알 수 없음";
+
+    private static string EscapeWmiKeyValue(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+             .Replace("\"", "\\\"", StringComparison.Ordinal)
+             .Replace("'", "\\'", StringComparison.Ordinal);
 }
