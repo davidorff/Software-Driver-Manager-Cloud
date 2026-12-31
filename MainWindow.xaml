@@ -1,7 +1,7 @@
 <Window x:Class="SoftwareDriverManager.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Software &amp; Driver Manager" Height="820" Width="1380"
+        Title="SY Updater" Icon="Assets/SYUpdater.ico" Height="820" Width="1380"
         MinHeight="680" MinWidth="1080" WindowStartupLocation="CenterScreen"
         Background="{StaticResource PageBrush}" Loaded="Window_Loaded" Closing="Window_Closing">
     <Window.Resources>
@@ -76,8 +76,8 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Text="Software &amp; Driver Manager" FontSize="25" FontWeight="Bold" Foreground="#17243A" />
-                <TextBlock Text="설치형 · 포터블 소프트웨어와 장치 드라이버 업데이트를 한곳에서 관리합니다." Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" FontSize="13" />
+                <TextBlock Text="SY Updater" FontSize="25" FontWeight="Bold" Foreground="#17243A" />
+                <TextBlock Text="설치형 프로그램과 주요 제조사 드라이버를 관리하고, 포터블 EXE는 드래그&amp;드롭으로 등록합니다." Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" FontSize="13" />
             </StackPanel>
             <Border Grid.Column="1" Background="White" BorderBrush="#E3E9F2" BorderThickness="1" CornerRadius="10" Padding="12,9" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
@@ -90,7 +90,7 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
             <Button x:Name="SoftwareTab" Content="소프트웨어" Style="{StaticResource TabButton}" Click="SoftwareTab_Click" />
             <Button x:Name="DriverTab" Content="드라이버" Style="{StaticResource TabButton}" Click="DriverTab_Click" />
-            <TextBlock x:Name="CategoryHint" Text="설치형 프로그램과 포터블 프로그램" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" />
+            <TextBlock x:Name="CategoryHint" Text="설치형 프로그램 · 직접 추가한 포터블" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" />
         </StackPanel>
 
         <Grid Grid.Row="2" Margin="0,0,0,16">
@@ -114,15 +114,26 @@
             </Border>
         </Grid>
 
-        <WrapPanel Grid.Row="3" Margin="0,0,0,12" VerticalAlignment="Center">
-            <Button x:Name="RefreshButton" Content="전체 검색" Style="{StaticResource PrimaryButton}" Click="RefreshButton_Click" />
-            <Button x:Name="PortableScanButton" Content="포터블 검색" Click="PortableScanButton_Click" />
-            <Button x:Name="FolderButton" Content="검색 폴더 설정" Click="FolderButton_Click" />
-            <Button x:Name="AddButton" Content="수동 추가" Click="AddButton_Click" />
-            <Button x:Name="UpdateButton" Content="업데이트 확인" Style="{StaticResource PrimaryButton}" Click="UpdateButton_Click" />
-            <CheckBox x:Name="AllDriveScanCheck" Content="모든 고정 드라이브 검색" ToolTip="기본값은 모든 고정 드라이브 검색입니다. Windows, Program Files, ProgramData, AppData 등 시스템 폴더와 재분석 지점은 건너뜁니다. 저장장치에 따라 오래 걸릴 수 있습니다." VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#526176" Checked="AllDriveScanCheck_Changed" Unchecked="AllDriveScanCheck_Changed" />
-            <CheckBox x:Name="UsbScanCheck" Content="USB / 외장 드라이브 포함" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#526176" Checked="UsbScanCheck_Changed" Unchecked="UsbScanCheck_Changed" />
-        </WrapPanel>
+        <Grid Grid.Row="3" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                <Button x:Name="RefreshButton" Content="전체 검색" Style="{StaticResource PrimaryButton}" Click="RefreshButton_Click" />
+                <Button x:Name="AddButton" Content="수동 추가" Click="AddButton_Click" />
+                <Button x:Name="UpdateButton" Content="업데이트 확인" Style="{StaticResource PrimaryButton}" Click="UpdateButton_Click" />
+            </WrapPanel>
+            <Border x:Name="PortableDropZone" Grid.Column="1" AllowDrop="True"
+                    DragOver="PortableDropZone_DragOver" Drop="PortableDropZone_Drop"
+                    Background="#EFF6FF" BorderBrush="#93B4F5" BorderThickness="1"
+                    CornerRadius="9" Padding="12,8" Margin="12,0,0,0"
+                    VerticalAlignment="Center" MinHeight="40">
+                <TextBlock Text="포터블 EXE 파일을 이 영역에 드래그&amp;드롭하면 자동 등록됩니다."
+                           Foreground="#2457A6" FontSize="12" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+        </Grid>
 
         <Border Grid.Row="4" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="0" ClipToBounds="True">
             <DataGrid x:Name="ItemsGrid" Margin="0" SelectionMode="Single" SelectionUnit="FullRow">
