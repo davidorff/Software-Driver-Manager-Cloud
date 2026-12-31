@@ -3,7 +3,7 @@ name: Import source archive
 on:
   push:
     paths:
-      - '.bootstrap/Software-Driver-Manager-Cloud-Source-v0.1.0.zip'
+      - '.bootstrap/complete.flag'
   workflow_dispatch:
 
 permissions:
@@ -18,13 +18,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract source archive
+      - name: Reassemble and verify source ZIP
         shell: pwsh
         run: |
-          $archive = Join-Path $env:GITHUB_WORKSPACE '.bootstrap/Software-Driver-Manager-Cloud-Source-v0.1.0.zip'
-          if (-not (Test-Path -LiteralPath $archive)) { throw "Source archive not found: $archive" }
+          $partsDir = Join-Path $env:GITHUB_WORKSPACE '.bootstrap/parts'
+          $parts = Get-ChildItem -LiteralPath $partsDir -Filter 'part-*.txt' | Sort-Object Name
+          if ($parts.Count -ne 13) { throw "Expected 13 archive chunks, found $($parts.Count)." }
+          $encoded = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join ''
+          $bytes = [Convert]::FromBase64String($encoded)
+          $archive = Join-Path $env:RUNNER_TEMP 'Software-Driver-Manager-Cloud-Source-v0.1.0.zip'
+          [System.IO.File]::WriteAllBytes($archive, $bytes)
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = '04cc7fbd1bb2a80bfaef6321e99059422146d923fa6db5dbc2156a9dce42f4f6'
+          if ($actual -ne $expected) { throw "Source ZIP SHA-256 mismatch. Expected $expected, got $actual." }
+          "Verified source ZIP SHA-256: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Extract source and commit
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'Software-Driver-Manager-Cloud-Source-v0.1.0.zip'
           $staging = Join-Path $env:RUNNER_TEMP 'source-import'
-          if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
           Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
           $sourceRoot = Join-Path $staging 'SoftwareDriverManager'
           if (-not (Test-Path -LiteralPath $sourceRoot)) { throw 'Expected SoftwareDriverManager directory is missing from the ZIP.' }
