@@ -33,11 +33,15 @@ public sealed class DriverDiscoveryService
                     var firstHardwareId = hardwareIds.FirstOrDefault() ?? deviceId;
                     var allHardwareIds = hardwareIds.Length > 0 ? string.Join("; ", hardwareIds) : deviceId;
                     var version = ReadString(device, "DriverVersion");
-                    var publisher = FirstNonEmpty(ReadString(device, "DriverProviderName"), ReadString(device, "Manufacturer"));
+                    var provider = ReadString(device, "DriverProviderName");
+                    var manufacturer = ReadString(device, "Manufacturer");
+                    var publisher = FirstNonEmpty(provider, manufacturer);
                     var dateRaw = ReadString(device, "DriverDate");
                     var date = ParseWmiDate(dateRaw);
                     var inf = ReadString(device, "InfName");
                     var className = ReadString(device, "DeviceClass");
+                    if (!DriverScopeFilter.IsSupportedInstalledDriver(className, provider, manufacturer, name, allHardwareIds))
+                        continue;
                     var key = !string.IsNullOrWhiteSpace(deviceId) ? deviceId :
                         !string.IsNullOrWhiteSpace(firstHardwareId) ? firstHardwareId : $"{name}|{version}";
                     if (byHardwareId.ContainsKey(key)) continue;
@@ -130,23 +134,11 @@ public sealed class DriverDiscoveryService
                     var downloadUrls = ReadComDownloadUrls(update);
 
                     var matched = FindMatchingDriver(items, hardwareId, model, manufacturer, out var exactHardwareIdMatch);
-                    var matchedToInstalledDevice = matched is not null && exactHardwareIdMatch;
-                    if (matched is null)
-                    {
-                        matched = new ManagedItem
-                        {
-                            Category = ItemCategory.Driver,
-                            Origin = SoftwareOrigin.Driver,
-                            Name = string.IsNullOrWhiteSpace(model) ? title : model,
-                            Publisher = manufacturer,
-                            HardwareId = hardwareId,
-                            DeviceClass = driverClass,
-                            InstalledVersion = "장치 매칭 확인 필요",
-                            Status = "업데이트 후보 · 장치 매칭 검토",
-                            NeedsReview = true
-                        };
-                        items.Add(matched);
-                    }
+                    // Only consider updates tied to a driver already identified as a major non-Microsoft device driver.
+                    if (matched is null ||
+                        !DriverScopeFilter.IsSupportedUpdateCandidate(driverClass, manufacturer, model, title, matched))
+                        continue;
+                    var matchedToInstalledDevice = exactHardwareIdMatch;
 
                     matched.LatestVersion = string.IsNullOrWhiteSpace(offeredVersion) ? "Windows Update 제공" : offeredVersion;
                     matched.UpdateId = updateId;
