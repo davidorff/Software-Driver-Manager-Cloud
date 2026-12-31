@@ -125,7 +125,8 @@ public sealed class DriverDiscoveryService
                     var offeredVersion = SafeDynamicString(() => (string?)update.DriverVersion) ?? "";
                     var hardwareId = SafeDynamicString(() => (string?)update.DriverHardwareID) ?? "";
                     var driverClass = SafeDynamicString(() => (string?)update.DriverClass) ?? "";
-                    var moreInfo = ReadComStringCollection(update.MoreInfoUrls).FirstOrDefault(IsHttpsUrl);
+                    object? moreInfoUrls = update.MoreInfoUrls;
+                    var moreInfo = ReadComStringCollection(moreInfoUrls).FirstOrDefault(url => IsHttpsUrl(url));
                     var downloadUrls = ReadComDownloadUrls(update);
 
                     var matched = FindMatchingDriver(items, hardwareId, model, manufacturer, out var exactHardwareIdMatch);
@@ -272,8 +273,8 @@ public sealed class DriverDiscoveryService
             {
                 try
                 {
-                    var url = Convert.ToString(contents.Item(index).DownloadUrl);
-                    if (IsHttpsUrl(url) && !values.Contains(url!, StringComparer.OrdinalIgnoreCase)) values.Add(url!);
+                    string? url = Convert.ToString((object?)contents.Item(index).DownloadUrl);
+                    if (IsHttpsUrl(url) && !values.Contains(url, StringComparer.OrdinalIgnoreCase)) values.Add(url);
                 }
                 catch { }
             }
