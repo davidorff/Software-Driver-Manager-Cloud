@@ -67,7 +67,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SY-Updater-V0.2.0-win-x64
-          path: dist/Software-Driver-Manager-V0.1.0-win-x64.zip
+          path: dist/SY-Updater-V0.2.0-win-x64.zip
           if-no-files-found: error
           retention-days: 1
 
