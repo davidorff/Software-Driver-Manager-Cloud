@@ -21,7 +21,6 @@ public partial class MainWindow : Window
     private AppSettings _settings;
     private ItemCategory _activeCategory = ItemCategory.Software;
     private bool _isBusy;
-    private bool _initializing = true;
 
     public MainWindow()
     {
@@ -32,7 +31,6 @@ public partial class MainWindow : Window
         ItemsGrid.ItemsSource = _itemsView.View;
         if (_settings.LastUpdateCheckUtc is { } lastUpdate)
             LastCheckText.Text = "마지막 검사: " + lastUpdate.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-        _initializing = false;
         SetCategory(ItemCategory.Software);
         UpdateCounters();
     }
