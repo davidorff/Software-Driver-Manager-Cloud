@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'Software-Driver-Manager-Cloud-Source-v0.1.0.zip'
+      - '.bootstrap/retry-trigger.txt'
   workflow_dispatch:
 
 permissions:
