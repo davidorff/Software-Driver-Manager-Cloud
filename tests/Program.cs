@@ -25,4 +25,18 @@ Assert(VersionUtil.IsNewer("10.0.1", "9.99.99"), "Numeric version ordering faile
 Assert(VersionUtil.IsNewer("2.0", "2.0-rc1"), "Stable release should be newer than a prerelease with the same numeric version.");
 Assert(!VersionUtil.IsNewer("1.2.0", "1.2"), "Equivalent numeric versions should not be treated as an update.");
 Assert(!VersionUtil.IsNewer("preview", "1.0"), "Unparseable versions must not be compared lexically.");
-Console.WriteLine("PASS: WinGet table parsing and version comparison smoke tests.");
+
+Assert(DriverScopeFilter.IsSupportedInstalledDriver("Display", "NVIDIA", "NVIDIA", "NVIDIA GeForce RTX", "PCI\\VEN_10DE"),
+    "NVIDIA display drivers should be included.");
+Assert(DriverScopeFilter.IsSupportedInstalledDriver("Net", "Realtek", "Realtek", "Realtek PCIe GbE Family Controller", "PCI\\VEN_10EC"),
+    "Realtek network drivers should be included.");
+Assert(DriverScopeFilter.IsSupportedInstalledDriver("System", "Intel", "Intel", "Intel SMBus Controller", "PCI\\VEN_8086"),
+    "Intel chipset-class SMBus drivers should be included.");
+Assert(!DriverScopeFilter.IsSupportedInstalledDriver("Display", "Microsoft", "Microsoft", "Microsoft Basic Display Adapter", "ROOT\\BASICDISPLAY"),
+    "Microsoft inbox display drivers should be excluded.");
+Assert(!DriverScopeFilter.IsSupportedInstalledDriver("USB", "ASMedia", "ASMedia", "USB Controller", "PCI\\VEN_1B21"),
+    "Peripheral classes outside the major-driver scope should be excluded.");
+Assert(!DriverScopeFilter.IsSupportedInstalledDriver("System", "Microsoft", "Microsoft", "Microsoft ACPI-Compliant System", "ACPI\\PNP0C08"),
+    "Generic Microsoft system drivers should be excluded.");
+
+Console.WriteLine("PASS: WinGet parsing, version comparison, and focused driver-scope tests.");
