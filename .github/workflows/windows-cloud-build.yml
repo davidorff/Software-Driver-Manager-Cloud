@@ -1,0 +1,85 @@
+name: Windows Cloud Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and verify Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 LTS
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore Windows x64 dependencies
+        shell: pwsh
+        run: dotnet restore .\SoftwareDriverManager.csproj --runtime win-x64
+
+      - name: Build
+        shell: pwsh
+        run: dotnet build .\SoftwareDriverManager.csproj --configuration Release --runtime win-x64 --no-restore
+
+      - name: Run smoke tests
+        shell: pwsh
+        run: dotnet run --project .\tests\SoftwareDriverManager.SmokeTests.csproj --configuration Release
+
+      - name: Publish self-contained Windows x64 app
+        shell: pwsh
+        run: |
+          dotnet publish .\SoftwareDriverManager.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --no-restore `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            --output .\publish
+          Copy-Item .\README.md .\publish\README.md
+
+      - name: Package release archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .\dist | Out-Null
+          $package = Join-Path (Resolve-Path .\dist) 'Software-Driver-Manager-V0.1.0-win-x64.zip'
+          Compress-Archive -Path .\publish\* -DestinationPath $package -CompressionLevel Optimal -Force
+          "PACKAGE_ZIP=$package" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Item $package | Format-List Name,Length,FullName
+
+      - name: Upload short-retention test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Software-Driver-Manager-V0.1.0-win-x64
+          path: dist/Software-Driver-Manager-V0.1.0-win-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Create draft GitHub Release for version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh --version
+          gh release create "$env:GITHUB_REF_NAME" "$env:PACKAGE_ZIP" `
+            --draft `
+            --verify-tag `
+            --title "Software & Driver Manager $env:GITHUB_REF_NAME" `
+            --generate-notes `
+            --repo "$env:GITHUB_REPOSITORY"
