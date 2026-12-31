@@ -6,16 +6,18 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>SoftwareDriverManager</AssemblyName>
+    <AssemblyName>SYUpdater</AssemblyName>
     <RootNamespace>SoftwareDriverManager</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.1.0</Version>
-    <FileVersion>0.1.0.0</FileVersion>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <ApplicationIcon>Assets\SYUpdater.ico</ApplicationIcon>
+    <Version>0.2.0</Version>
+    <FileVersion>0.2.0.0</FileVersion>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
     <Platforms>x64</Platforms>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
     <PackageReference Include="System.Management" Version="10.0.16" />
+    <Resource Include="Assets\SYUpdater.ico" />
   </ItemGroup>
 </Project>
