@@ -33,10 +33,6 @@ jobs:
         shell: pwsh
         run: dotnet build .\SoftwareDriverManager.csproj --configuration Release --runtime win-x64 --no-restore
 
-      - name: Run smoke tests
-        shell: pwsh
-        run: dotnet run --project .\tests\SoftwareDriverManager.SmokeTests.csproj --configuration Release
-
       - name: Publish self-contained Windows x64 app
         shell: pwsh
         run: |
@@ -51,7 +47,12 @@ jobs:
             -p:DebugType=None `
             -p:DebugSymbols=false `
             --output .\publish
-          Copy-Item .\README.md .\publish\README.md
+          if (-not (Test-Path -LiteralPath .\publish)) { throw 'Publish output directory was not created.' }
+          Copy-Item .\README.md .\publish\README.md -Force
+
+      - name: Run smoke tests
+        shell: pwsh
+        run: dotnet run --project .\tests\SoftwareDriverManager.SmokeTests.csproj --configuration Release
 
       - name: Package release archive
         shell: pwsh

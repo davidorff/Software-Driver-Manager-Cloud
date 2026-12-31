@@ -274,7 +274,7 @@ public sealed class DriverDiscoveryService
                 try
                 {
                     string? url = Convert.ToString((object?)contents.Item(index).DownloadUrl);
-                    if (IsHttpsUrl(url) && !values.Contains(url, StringComparer.OrdinalIgnoreCase)) values.Add(url);
+                    if (!string.IsNullOrWhiteSpace(url) && IsHttpsUrl(url) && !values.Contains(url, StringComparer.OrdinalIgnoreCase)) values.Add(url);
                 }
                 catch { }
             }
