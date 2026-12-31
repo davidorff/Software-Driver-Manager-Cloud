@@ -21,7 +21,7 @@ public sealed class DownloadService
         if (urls.Count == 0) throw new InvalidOperationException("검증된 직접 다운로드 주소가 없습니다.");
 
         var safeName = SafeFileName(item.Name);
-        var downloadRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "SoftwareDriverManager");
+        var downloadRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "SY Updater");
         var destinationDirectory = item.Category == ItemCategory.Driver
             ? Path.Combine(downloadRoot, "Drivers", safeName)
             : Path.Combine(downloadRoot, "Software");
